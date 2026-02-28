@@ -1,0 +1,420 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{hyperref}
+\usepackage{enumitem}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\N}{\mathcal{N}}
+\newcommand{\dd}{\,\mathrm{d}}
+
+\title{Notes: ODE/SDE Views of GD, SGD, ResNets, and Diffusion Models}
+\author{(compiled from our discussion)}
+\date{\today}
+
+\begin{document}
+\maketitle
+\tableofcontents
+
+% ============================================================
+\section{A unifying template: discrete increments $\to$ ODE/SDE}
+
+A generic discrete-time update can be written as
+\begin{equation}
+x_{k+1} = x_k + \Delta x_k.
+\end{equation}
+
+\paragraph{ODE limit (deterministic).}
+If $\Delta x_k = m(x_k,t_k)\Delta t$ with small step size $\Delta t$, then
+\begin{equation}
+\frac{x_{k+1}-x_k}{\Delta t} \approx m(x_k,t_k)
+\quad\Longrightarrow\quad
+\frac{\dd x}{\dd t} = m(x,t).
+\end{equation}
+
+\paragraph{SDE limit (stochastic).}
+If
+\begin{equation}
+\Delta x_k = m(x_k,t_k)\Delta t + s(x_k,t_k)\sqrt{\Delta t}\,z_k,
+\qquad z_k\sim \N(0,I),
+\end{equation}
+then in the continuous-time limit $\Delta t\to 0$ one obtains
+\begin{equation}
+\dd x_t = m(x_t,t)\dd t + s(x_t,t)\dd W_t,
+\end{equation}
+where $\Delta W \sim \N(0,\Delta t\,I)$, i.e.\ $\Delta W = \sqrt{\Delta t}\,z$.
+Heuristically, $\dd W_t$ is a Gaussian increment of variance $\dd t$.
+
+\paragraph{Why the $\sqrt{\Delta t}$ matters.}
+If the noise term were $O(\Delta t)$ instead of $O(\sqrt{\Delta t})$, then over
+$T/\Delta t$ steps the accumulated noise variance would scale like
+$(T/\Delta t)\cdot (\Delta t)^2 = T\Delta t\to 0$; the noise disappears in the
+continuous limit. Therefore, nontrivial SDE limits require noise of order
+$\sqrt{\Delta t}$ per step.
+
+% ============================================================
+\section{Gradient descent and gradient flow (ODE)}
+
+Let $\phi\in\R^d$ be parameters, dataset $\{x_i\}_{i=1}^I$, and per-sample loss
+$\ell(x_i,\phi)$. Full-batch GD:
+\begin{equation}
+\phi_{k+1}=\phi_k-\alpha\sum_{i=1}^I \nabla_\phi \ell(x_i,\phi_k).
+\end{equation}
+Define $\Delta \phi_k=\phi_{k+1}-\phi_k$:
+\begin{equation}
+\Delta \phi_k = -\alpha \nabla_\phi L(\phi_k),\qquad
+L(\phi)=\sum_{i=1}^I \ell(x_i,\phi).
+\end{equation}
+
+Interpreting $\alpha$ as a time step $\Delta t$ and taking $\Delta t\to 0$ yields
+the \emph{gradient flow} ODE:
+\begin{equation}
+\boxed{\;\frac{\dd \phi}{\dd t} = -\nabla_\phi L(\phi)\;}
+\end{equation}
+
+\paragraph{Steepest descent.}
+In the Euclidean norm, the direction $-\nabla L(\phi)$ is the steepest descent
+direction (maximizes instantaneous decrease per unit step length).
+
+\paragraph{Newton method (contrast).}
+Newton's step uses the Hessian $H(\phi)=\nabla^2 L(\phi)$:
+\begin{equation}
+\phi_{k+1}=\phi_k-\alpha\,H(\phi_k)^{-1}\nabla L(\phi_k),
+\end{equation}
+and its continuous analogue is the \emph{Newton flow}
+$\dot\phi=-H(\phi)^{-1}\nabla L(\phi)$ (when $H$ is invertible).
+
+% ============================================================
+\section{SGD, CLT, and why ``$\approx$ Gaussian'' means a distribution}
+
+Mini-batch SGD can be written using indicators $b_{i,k}\in\{0,1\}$:
+\begin{equation}
+\Delta \phi_k = -\alpha \sum_{i=1}^I b_{i,k}\,\nabla_\phi \ell(x_i,\phi_k).
+\end{equation}
+The right-hand side is a \emph{random variable} (vector) due to $b_{i,k}$.
+
+Define random summands
+\begin{equation}
+Y_{i,k} := b_{i,k}\,\nabla_\phi \ell(x_i,\phi_k),
+\qquad
+G_k := \sum_{i=1}^I Y_{i,k}.
+\end{equation}
+Then $\Delta\phi_k = -\alpha G_k$.
+
+\paragraph{Role of the CLT.}
+Under approximate independence/weak dependence and finite second moments,
+a central limit theorem motivates a \emph{distributional approximation}
+\begin{equation}
+G_k \;\overset{d}{\approx}\; \N(\mu(\phi_k,k),\,\Sigma(\phi_k,k)),
+\end{equation}
+meaning ``the distribution of $G_k$ is approximately Gaussian'', not that $G_k$
+equals a number (such as an expectation).
+
+Thus one can represent (approximately)
+\begin{equation}
+G_k \approx \mu(\phi_k,k) + \Sigma(\phi_k,k)^{1/2} z_k,\qquad z_k\sim\N(0,I).
+\end{equation}
+
+\paragraph{Important subtlety (your mismatch point).}
+If we set $\Delta t=\alpha$ and write
+\begin{equation}
+\Delta\phi_k = -\alpha \mu(\phi_k,k) - \alpha \Sigma(\phi_k,k)^{1/2} z_k,
+\end{equation}
+then the noise term is $O(\alpha)$, which would vanish in a continuous limit.
+To obtain a nontrivial SDE, the effective noise must be $O(\sqrt{\alpha})$ per
+step. In many ML expositions this scaling is \emph{implicitly absorbed} into
+the definition of the ``noise strength'' (e.g.\ by letting it depend on step
+size and batch size), which is why formulas may look inconsistent if one reads
+all symbols as step-size-independent constants.
+
+A standard SDE-compatible form is
+\begin{equation}
+\Delta\phi_k \approx -\mu(\phi_k,k)\Delta t + s(\phi_k,k)\sqrt{\Delta t}\,z_k.
+\end{equation}
+Taking $\Delta t\to 0$ yields
+\begin{equation}
+\boxed{\;\dd\phi_t = -\mu(\phi_t,t)\dd t + s(\phi_t,t)\dd W_t.\;}
+\end{equation}
+
+\paragraph{Meaning of $\dd W_t$.}
+$\dd W_t$ is a Brownian increment. Formally,
+\[
+W_{t+\Delta t}-W_t \sim \N(0,\Delta t\,I),
+\]
+so $\dd W_t$ behaves like ``$\sqrt{\dd t}$ times a standard Gaussian''.
+
+% ============================================================
+\section{Residual networks as (Neural) ODEs}
+
+A residual block has the form
+\begin{equation}
+h_{k+1} = h_k + f(h_k,\theta_k)\Delta t.
+\end{equation}
+Rearranging:
+\begin{equation}
+\frac{h_{k+1}-h_k}{\Delta t} = f(h_k,\theta_k).
+\end{equation}
+In the limit $\Delta t\to 0$ (many layers, small per-layer changes), we obtain
+the Neural ODE:
+\begin{equation}
+\boxed{\;\frac{\dd h}{\dd t} = f(h(t),\theta(t),t).\;}
+\end{equation}
+Interpretation: network depth plays the role of continuous time.
+
+% ============================================================
+\section{Diffusion models as SDEs (forward noising)}
+
+A standard forward diffusion (discrete) adds Gaussian noise gradually:
+\begin{equation}
+h_k = \sqrt{1-\beta_k}\,h_{k-1} + \sqrt{\beta_k}\,\varepsilon_k,
+\qquad \varepsilon_k\sim\N(0,I),
+\end{equation}
+with $h_0=x$ (data) and $\beta_k$ a small noise schedule.
+
+Subtract $h_{k-1}$:
+\begin{equation}
+h_k-h_{k-1} = (\sqrt{1-\beta_k}-1)h_{k-1} + \sqrt{\beta_k}\,\varepsilon_k.
+\end{equation}
+If $\beta_k$ is small and scales like $\beta_k \approx \gamma(t)\Delta t$, then
+\begin{equation}
+\sqrt{1-\beta_k}-1 \approx -\tfrac12\beta_k \approx -\tfrac12\gamma(t)\Delta t,
+\qquad
+\sqrt{\beta_k}\,\varepsilon_k \approx \sqrt{\gamma(t)}\sqrt{\Delta t}\,z_k.
+\end{equation}
+Hence the increment has the SDE-compatible structure
+\begin{equation}
+\Delta h \approx m(h,t)\Delta t + s(t)\sqrt{\Delta t}\,z_k,
+\end{equation}
+leading to a forward SDE of the form
+\begin{equation}
+\boxed{\;\dd h_t = m(h_t,t)\dd t + s(t)\dd W_t.\;}
+\end{equation}
+
+\paragraph{Reverse process (high-level).}
+Diffusion models learn how to \emph{reverse} this noising process: starting from
+noise, they simulate a reverse-time dynamics (often expressed as an SDE/ODE)
+whose drift involves the data score $\nabla_h\log p_t(h)$. In practice, a neural
+network is trained to approximate the required score/denoising term.
+
+% ============================================================
+\section{Summary and sanity checks}
+
+\begin{itemize}[itemsep=0.4em]
+\item GD: $\Delta\phi = -\nabla L(\phi)\Delta t \Rightarrow \dot\phi=-\nabla L(\phi)$ (ODE).
+\item SGD: randomness in mini-batching $\Rightarrow$ approximate Gaussian noise; a nontrivial continuous limit requires $O(\sqrt{\Delta t})$ noise per step $\Rightarrow$ SDE.
+\item ResNet: $h_{k+1}=h_k+f(h_k)\Delta t \Rightarrow \dot h=f(h,t)$ (Neural ODE).
+\item Diffusion forward: discrete Gaussian noising with $\beta_k\sim \Delta t$ $\Rightarrow$ forward SDE; reverse dynamics is learned for generation.
+\end{itemize}
+
+\end{document}
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{hyperref}
+\usepackage{enumitem}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\N}{\mathcal{N}}
+\newcommand{\dd}{\,\mathrm{d}}
+
+\title{Notes: ODE/SDE Views of GD, SGD, ResNets, and Diffusion Models}
+\author{(compiled from our discussion)}
+\date{\today}
+
+\begin{document}
+\maketitle
+\tableofcontents
+
+% ============================================================
+\section{A unifying template: discrete increments $\to$ ODE/SDE}
+
+A generic discrete-time update can be written as
+\begin{equation}
+x_{k+1} = x_k + \Delta x_k.
+\end{equation}
+
+\paragraph{ODE limit (deterministic).}
+If $\Delta x_k = m(x_k,t_k)\Delta t$ with small step size $\Delta t$, then
+\begin{equation}
+\frac{x_{k+1}-x_k}{\Delta t} \approx m(x_k,t_k)
+\quad\Longrightarrow\quad
+\frac{\dd x}{\dd t} = m(x,t).
+\end{equation}
+
+\paragraph{SDE limit (stochastic).}
+If
+\begin{equation}
+\Delta x_k = m(x_k,t_k)\Delta t + s(x_k,t_k)\sqrt{\Delta t}\,z_k,
+\qquad z_k\sim \N(0,I),
+\end{equation}
+then in the continuous-time limit $\Delta t\to 0$ one obtains
+\begin{equation}
+\dd x_t = m(x_t,t)\dd t + s(x_t,t)\dd W_t,
+\end{equation}
+where $\Delta W \sim \N(0,\Delta t\,I)$, i.e.\ $\Delta W = \sqrt{\Delta t}\,z$.
+Heuristically, $\dd W_t$ is a Gaussian increment of variance $\dd t$.
+
+\paragraph{Why the $\sqrt{\Delta t}$ matters.}
+If the noise term were $O(\Delta t)$ instead of $O(\sqrt{\Delta t})$, then over
+$T/\Delta t$ steps the accumulated noise variance would scale like
+$(T/\Delta t)\cdot (\Delta t)^2 = T\Delta t\to 0$; the noise disappears in the
+continuous limit. Therefore, nontrivial SDE limits require noise of order
+$\sqrt{\Delta t}$ per step.
+
+% ============================================================
+\section{Gradient descent and gradient flow (ODE)}
+
+Let $\phi\in\R^d$ be parameters, dataset $\{x_i\}_{i=1}^I$, and per-sample loss
+$\ell(x_i,\phi)$. Full-batch GD:
+\begin{equation}
+\phi_{k+1}=\phi_k-\alpha\sum_{i=1}^I \nabla_\phi \ell(x_i,\phi_k).
+\end{equation}
+Define $\Delta \phi_k=\phi_{k+1}-\phi_k$:
+\begin{equation}
+\Delta \phi_k = -\alpha \nabla_\phi L(\phi_k),\qquad
+L(\phi)=\sum_{i=1}^I \ell(x_i,\phi).
+\end{equation}
+
+Interpreting $\alpha$ as a time step $\Delta t$ and taking $\Delta t\to 0$ yields
+the \emph{gradient flow} ODE:
+\begin{equation}
+\boxed{\;\frac{\dd \phi}{\dd t} = -\nabla_\phi L(\phi)\;}
+\end{equation}
+
+\paragraph{Steepest descent.}
+In the Euclidean norm, the direction $-\nabla L(\phi)$ is the steepest descent
+direction (maximizes instantaneous decrease per unit step length).
+
+\paragraph{Newton method (contrast).}
+Newton's step uses the Hessian $H(\phi)=\nabla^2 L(\phi)$:
+\begin{equation}
+\phi_{k+1}=\phi_k-\alpha\,H(\phi_k)^{-1}\nabla L(\phi_k),
+\end{equation}
+and its continuous analogue is the \emph{Newton flow}
+$\dot\phi=-H(\phi)^{-1}\nabla L(\phi)$ (when $H$ is invertible).
+
+% ============================================================
+\section{SGD, CLT, and why ``$\approx$ Gaussian'' means a distribution}
+
+Mini-batch SGD can be written using indicators $b_{i,k}\in\{0,1\}$:
+\begin{equation}
+\Delta \phi_k = -\alpha \sum_{i=1}^I b_{i,k}\,\nabla_\phi \ell(x_i,\phi_k).
+\end{equation}
+The right-hand side is a \emph{random variable} (vector) due to $b_{i,k}$.
+
+Define random summands
+\begin{equation}
+Y_{i,k} := b_{i,k}\,\nabla_\phi \ell(x_i,\phi_k),
+\qquad
+G_k := \sum_{i=1}^I Y_{i,k}.
+\end{equation}
+Then $\Delta\phi_k = -\alpha G_k$.
+
+\paragraph{Role of the CLT.}
+Under approximate independence/weak dependence and finite second moments,
+a central limit theorem motivates a \emph{distributional approximation}
+\begin{equation}
+G_k \;\overset{d}{\approx}\; \N(\mu(\phi_k,k),\,\Sigma(\phi_k,k)),
+\end{equation}
+meaning ``the distribution of $G_k$ is approximately Gaussian'', not that $G_k$
+equals a number (such as an expectation).
+
+Thus one can represent (approximately)
+\begin{equation}
+G_k \approx \mu(\phi_k,k) + \Sigma(\phi_k,k)^{1/2} z_k,\qquad z_k\sim\N(0,I).
+\end{equation}
+
+\paragraph{Important subtlety (your mismatch point).}
+If we set $\Delta t=\alpha$ and write
+\begin{equation}
+\Delta\phi_k = -\alpha \mu(\phi_k,k) - \alpha \Sigma(\phi_k,k)^{1/2} z_k,
+\end{equation}
+then the noise term is $O(\alpha)$, which would vanish in a continuous limit.
+To obtain a nontrivial SDE, the effective noise must be $O(\sqrt{\alpha})$ per
+step. In many ML expositions this scaling is \emph{implicitly absorbed} into
+the definition of the ``noise strength'' (e.g.\ by letting it depend on step
+size and batch size), which is why formulas may look inconsistent if one reads
+all symbols as step-size-independent constants.
+
+A standard SDE-compatible form is
+\begin{equation}
+\Delta\phi_k \approx -\mu(\phi_k,k)\Delta t + s(\phi_k,k)\sqrt{\Delta t}\,z_k.
+\end{equation}
+Taking $\Delta t\to 0$ yields
+\begin{equation}
+\boxed{\;\dd\phi_t = -\mu(\phi_t,t)\dd t + s(\phi_t,t)\dd W_t.\;}
+\end{equation}
+
+\paragraph{Meaning of $\dd W_t$.}
+$\dd W_t$ is a Brownian increment. Formally,
+\[
+W_{t+\Delta t}-W_t \sim \N(0,\Delta t\,I),
+\]
+so $\dd W_t$ behaves like ``$\sqrt{\dd t}$ times a standard Gaussian''.
+
+% ============================================================
+\section{Residual networks as (Neural) ODEs}
+
+A residual block has the form
+\begin{equation}
+h_{k+1} = h_k + f(h_k,\theta_k)\Delta t.
+\end{equation}
+Rearranging:
+\begin{equation}
+\frac{h_{k+1}-h_k}{\Delta t} = f(h_k,\theta_k).
+\end{equation}
+In the limit $\Delta t\to 0$ (many layers, small per-layer changes), we obtain
+the Neural ODE:
+\begin{equation}
+\boxed{\;\frac{\dd h}{\dd t} = f(h(t),\theta(t),t).\;}
+\end{equation}
+Interpretation: network depth plays the role of continuous time.
+
+% ============================================================
+\section{Diffusion models as SDEs (forward noising)}
+
+A standard forward diffusion (discrete) adds Gaussian noise gradually:
+\begin{equation}
+h_k = \sqrt{1-\beta_k}\,h_{k-1} + \sqrt{\beta_k}\,\varepsilon_k,
+\qquad \varepsilon_k\sim\N(0,I),
+\end{equation}
+with $h_0=x$ (data) and $\beta_k$ a small noise schedule.
+
+Subtract $h_{k-1}$:
+\begin{equation}
+h_k-h_{k-1} = (\sqrt{1-\beta_k}-1)h_{k-1} + \sqrt{\beta_k}\,\varepsilon_k.
+\end{equation}
+If $\beta_k$ is small and scales like $\beta_k \approx \gamma(t)\Delta t$, then
+\begin{equation}
+\sqrt{1-\beta_k}-1 \approx -\tfrac12\beta_k \approx -\tfrac12\gamma(t)\Delta t,
+\qquad
+\sqrt{\beta_k}\,\varepsilon_k \approx \sqrt{\gamma(t)}\sqrt{\Delta t}\,z_k.
+\end{equation}
+Hence the increment has the SDE-compatible structure
+\begin{equation}
+\Delta h \approx m(h,t)\Delta t + s(t)\sqrt{\Delta t}\,z_k,
+\end{equation}
+leading to a forward SDE of the form
+\begin{equation}
+\boxed{\;\dd h_t = m(h_t,t)\dd t + s(t)\dd W_t.\;}
+\end{equation}
+
+\paragraph{Reverse process (high-level).}
+Diffusion models learn how to \emph{reverse} this noising process: starting from
+noise, they simulate a reverse-time dynamics (often expressed as an SDE/ODE)
+whose drift involves the data score $\nabla_h\log p_t(h)$. In practice, a neural
+network is trained to approximate the required score/denoising term.
+
+% ============================================================
+\section{Summary and sanity checks}
+
+\begin{itemize}[itemsep=0.4em]
+\item GD: $\Delta\phi = -\nabla L(\phi)\Delta t \Rightarrow \dot\phi=-\nabla L(\phi)$ (ODE).
+\item SGD: randomness in mini-batching $\Rightarrow$ approximate Gaussian noise; a nontrivial continuous limit requires $O(\sqrt{\Delta t})$ noise per step $\Rightarrow$ SDE.
+\item ResNet: $h_{k+1}=h_k+f(h_k)\Delta t \Rightarrow \dot h=f(h,t)$ (Neural ODE).
+\item Diffusion forward: discrete Gaussian noising with $\beta_k\sim \Delta t$ $\Rightarrow$ forward SDE; reverse dynamics is learned for generation.
+\end{itemize}
+
+\end{document}

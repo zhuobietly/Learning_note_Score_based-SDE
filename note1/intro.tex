@@ -1,0 +1,264 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{hyperref}
+
+\begin{document}
+\section{Gradient Descent, CLT and Stochastic Differential Equations}
+
+\subsection{Gradient Descent as a Discrete-Time Dynamical System}
+
+We consider a model with parameters $\phi \in \mathbb{R}^d$ and a dataset
+$\{x_i\}_{i=1}^I$. The full-batch gradient descent update is
+\begin{equation}
+\phi_{t+1}
+=
+\phi_t
+-
+\alpha
+\sum_{i=1}^{I}
+\nabla_\phi \ell(x_i, \phi_t),
+\end{equation}
+where $\alpha > 0$ is the learning rate.
+
+Defining $\Delta \phi_t := \phi_{t+1} - \phi_t$, we obtain
+\begin{equation}
+\Delta \phi_t
+=
+-
+\alpha
+\sum_{i=1}^{I}
+\nabla_\phi \ell(x_i, \phi_t).
+\end{equation}
+
+This is a \emph{deterministic} discrete-time dynamical system.
+
+\vspace{0.5em}
+\textbf{Key viewpoint:}
+\begin{quote}
+Gradient descent is an Euler discretization of an ODE in parameter space.
+\end{quote}
+
+---
+
+\subsection{Stochastic Gradient Descent and Randomness}
+
+In stochastic gradient descent (SGD), only a random subset (mini-batch) of
+training examples is used at each step.
+
+Let $b_{i,t} \in \{0,1\}$ be a Bernoulli random variable indicating whether
+example $i$ is included at time $t$.
+Then the SGD update can be written as
+\begin{equation}
+\Delta \phi_t
+=
+-
+\alpha
+\sum_{i=1}^{I}
+b_{i,t}
+\nabla_\phi \ell(x_i, \phi_t).
+\end{equation}
+
+\textbf{Important:}  
+The update $\Delta \phi_t$ is now a \emph{random variable}.
+
+---
+
+\subsection{Why the Central Limit Theorem (CLT) Appears}
+
+Each term
+\[
+Y_{i,t}
+=
+b_{i,t}
+\nabla_\phi \ell(x_i, \phi_t)
+\]
+is a random vector.
+
+Under standard assumptions:
+\begin{itemize}
+\item independence or weak dependence,
+\item finite second moments,
+\item sufficiently large batch size,
+\end{itemize}
+the sum
+\[
+\sum_{i=1}^{I} Y_{i,t}
+\]
+can be approximated in \emph{distribution} by a Gaussian random variable
+via the Central Limit Theorem (CLT).
+
+Hence,
+\begin{equation}
+\sum_{i=1}^{I}
+b_{i,t}
+\nabla_\phi \ell(x_i, \phi_t)
+\;\;\overset{d}{\approx}\;\;
+\mathcal{N}\bigl(
+\mu(\phi_t, t), \, \Sigma(\phi_t, t)
+\bigr).
+\end{equation}
+
+\textbf{Crucial clarification:}
+\begin{itemize}
+\item This is \emph{not} an equality.
+\item It is a \emph{distributional approximation}.
+\item The mean $\mu$ is the expected gradient.
+\item The covariance $\Sigma$ captures gradient noise.
+\end{itemize}
+
+---
+
+\subsection{Gaussian Approximation of SGD Updates}
+
+Using the CLT approximation, the SGD update can be written as
+\begin{equation}
+\Delta \phi_t
+=
+-
+\alpha \mu(\phi_t, t)
+-
+\alpha \sigma(\phi_t, t) \Delta z_t,
+\end{equation}
+where $\Delta z_t \sim \mathcal{N}(0, I)$.
+
+\textbf{Interpretation:}
+\begin{itemize}
+\item First term: deterministic drift (mean gradient).
+\item Second term: stochastic noise (variance from mini-batching).
+\end{itemize}
+
+---
+
+\subsection{From Discrete Updates to an SDE}
+
+We now interpret SGD as a time-discretized stochastic process.
+
+Let $\Delta t$ be a small time step.  
+Recall that Brownian motion satisfies
+\[
+\Delta W_t \sim \sqrt{\Delta t} \, \mathcal{N}(0, I).
+\]
+
+Identifying
+\[
+\Delta z_t = \frac{\Delta W_t}{\sqrt{\Delta t}},
+\]
+we can rewrite
+\begin{equation}
+\Delta \phi_t
+=
+-
+\alpha \mu(\phi_t, t)\, \Delta t
+-
+\alpha \sigma(\phi_t, t)\, \Delta W_t.
+\end{equation}
+
+Taking the limit $\Delta t \to 0$, we obtain the stochastic differential equation (SDE):
+\begin{equation}
+d\phi_t
+=
+-
+\alpha \mu(\phi_t, t)\, dt
+-
+\alpha \sigma(\phi_t, t)\, dW_t.
+\end{equation}
+
+\textbf{Meaning of $dW_t$:}
+\begin{itemize}
+\item $W_t$ is a Wiener (Brownian motion) process.
+\item $dW_t$ is Gaussian noise with variance $dt$.
+\item This explains why noise terms do \emph{not} multiply $dt$.
+\end{itemize}
+
+---
+
+\subsection{Residual Networks as ODEs}
+
+A residual network updates hidden states as
+\begin{equation}
+h_{t+1}
+=
+h_t
++
+f(h_t, \phi_t)\, \Delta t.
+\end{equation}
+
+Rewriting,
+\begin{equation}
+\frac{h_{t+1} - h_t}{\Delta t}
+=
+f(h_t, \phi_t).
+\end{equation}
+
+Taking the infinitesimal limit $\Delta t \to 0$, we obtain
+\begin{equation}
+\frac{dh}{dt}
+=
+f(h, \phi, t),
+\end{equation}
+which defines a \textbf{Neural ODE}.
+
+---
+
+\subsection{Diffusion Models as SDEs}
+
+In diffusion models, noise is gradually added:
+\begin{equation}
+h_t
+=
+\sqrt{1 - \beta_t}\, h_{t-1}
++
+\sqrt{\beta_t}\, \epsilon_t,
+\quad
+\epsilon_t \sim \mathcal{N}(0, I).
+\end{equation}
+
+Rewriting the increment:
+\begin{equation}
+\Delta h_t
+=
+(\sqrt{1 - \beta_t} - 1)\, h_{t-1}
++
+\sqrt{\beta_t}\, \Delta z_t.
+\end{equation}
+
+In the continuous-time limit, this becomes the diffusion SDE:
+\begin{equation}
+dh
+=
+m(h,t)\, dt
++
+s(t)\, dW_t.
+\end{equation}
+
+\textbf{Key insight:}
+\begin{quote}
+Diffusion models learn the reverse-time SDE that transforms noise into data.
+\end{quote}
+
+---
+
+\subsection{Unifying View}
+
+\begin{center}
+\begin{tabular}{l l}
+\hline
+Concept & Continuous Limit \\
+\hline
+Gradient descent & ODE \\
+SGD & SDE \\
+Residual networks & Neural ODE \\
+Diffusion models & Stochastic diffusion SDE \\
+\hline
+\end{tabular}
+\end{center}
+
+\vspace{0.5em}
+
+\textbf{Final takeaway:}
+\begin{quote}
+Modern deep learning methods can be understood as discretizations of ODEs and SDEs in function or parameter space.
+\end{quote}
+\end{document}

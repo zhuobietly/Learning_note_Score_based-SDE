@@ -1,0 +1,237 @@
+\documentclass[11pt]{article}
+
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{geometry}
+\usepackage{physics}
+\usepackage{bm}
+
+\geometry{margin=1in}
+
+\title{Notes on Numerical Methods for ODEs and Neural ODEs}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Problem Setting}
+
+We consider an ordinary differential equation (ODE)
+\begin{equation}
+    \frac{dx(t)}{dt} = f(x(t), t), \qquad x(t_0) = x_0,
+\end{equation}
+where $x(t) \in \mathbb{R}^d$ may be scalar- or vector-valued.
+
+The exact solution satisfies the integral equation
+\begin{equation}
+    x(t_1) = x(t_0) + \int_{t_0}^{t_1} f(x(\tau), \tau)\, d\tau.
+\end{equation}
+
+Numerical ODE solvers approximate this integral using discrete time steps.
+
+\section{One-Step Methods}
+
+A general explicit one-step method has the form
+\begin{equation}
+    x_{n+1} = x_n + h\, g(x_n, t_n),
+\end{equation}
+where $h$ is the step size and $g$ is an approximation to the average slope over the interval.
+
+\section{Euler Method}
+
+The simplest choice is
+\begin{equation}
+    g(x_n,t_n) = f(x_n,t_n),
+\end{equation}
+which yields the forward Euler method:
+\begin{equation}
+    x_{n+1} = x_n + h f(x_n,t_n).
+\end{equation}
+
+\paragraph{Accuracy.}
+Euler's method is first-order accurate:
+\begin{equation}
+    x(t+h) = x(t) + h f(x(t),t) + \mathcal{O}(h^2).
+\end{equation}
+
+\section{Taylor Expansion Perspective}
+
+Expanding the true solution:
+\begin{equation}
+    x(t+h) = x(t) + h \frac{dx}{dt} + \frac{h^2}{2} \frac{d^2x}{dt^2} + \mathcal{O}(h^3).
+\end{equation}
+
+Using the ODE,
+\[
+\frac{dx}{dt} = f(x,t),
+\qquad
+\frac{d^2x}{dt^2}
+= \frac{\partial f}{\partial x} f(x,t) + \frac{\partial f}{\partial t}.
+\]
+
+Thus,
+\begin{equation}
+\label{eq:taylor2}
+x(t+h) =
+x(t)
++ h f(x,t)
++ \frac{h^2}{2}
+\left(
+\frac{\partial f}{\partial x} f(x,t)
++ \frac{\partial f}{\partial t}
+\right)
++ \mathcal{O}(h^3).
+\end{equation}
+
+\section{Heun's Method (Improved Euler)}
+
+Heun's method uses an average of slopes:
+\begin{align}
+    k_1 &= f(x_n, t_n), \\
+    k_2 &= f(x_n + h k_1, t_n + h), \\
+    x_{n+1} &= x_n + \frac{h}{2}(k_1 + k_2).
+\end{align}
+
+\paragraph{Interpretation.}
+\begin{itemize}
+    \item $k_1$: slope at the beginning of the interval,
+    \item $k_2$: slope at a predicted endpoint,
+    \item update uses the trapezoidal rule.
+\end{itemize}
+
+\paragraph{Why second-order?}
+Expanding $k_2$ via multivariate Taylor expansion:
+\begin{equation}
+    f(x + h f, t+h)
+    =
+    f(x,t)
+    + h f(x,t) \frac{\partial f}{\partial x}
+    + h \frac{\partial f}{\partial t}
+    + \mathcal{O}(h^2).
+\end{equation}
+
+Substituting into Heun's update recovers exactly the second-order Taylor expansion
+\eqref{eq:taylor2}, up to $\mathcal{O}(h^3)$ terms.
+
+\section{Runge--Kutta Methods}
+
+Runge--Kutta (RK) methods generalize this idea by combining several slope evaluations:
+\begin{equation}
+    x_{n+1} = x_n + h \sum_{i=1}^s \omega_i k_i,
+\end{equation}
+where
+\begin{equation}
+    k_i = f\!\left(
+    x_n + h \sum_{j=1}^{s} \beta_{ij} k_j,\;
+    t_n + \gamma_i h
+    \right).
+\end{equation}
+
+The coefficients $(\beta_{ij}, \gamma_i, \omega_i)$ are chosen so that the method matches the Taylor expansion up to a desired order.
+
+\section{Second-Order Runge--Kutta (RK2)}
+
+A generic RK2 template:
+\begin{align}
+    k_1 &= f(x_n,t_n), \\
+    k_2 &= f(x_n + \beta h k_1, t_n + \tfrac{h}{2}), \\
+    x_{n+1} &= x_n + h(\omega_1 k_1 + \omega_2 k_2).
+\end{align}
+
+Matching the Taylor expansion yields
+\[
+\omega_1 = 0, \qquad
+\omega_2 = 1, \qquad
+\beta = \tfrac{1}{2},
+\]
+which gives the midpoint (improved Euler) method:
+\begin{equation}
+    x_{n+1}
+    =
+    x_n
+    +
+    h f\!\left(
+    x_n + \tfrac{h}{2} f(x_n,t_n),
+    t_n + \tfrac{h}{2}
+    \right).
+\end{equation}
+
+\section{Fourth-Order Runge--Kutta (RK4)}
+
+RK4 uses four stages:
+\begin{align}
+    k_1 &= f(x_n, t_n), \\
+    k_2 &= f(x_n + \tfrac{h}{2}k_1, t_n + \tfrac{h}{2}), \\
+    k_3 &= f(x_n + \tfrac{h}{2}k_2, t_n + \tfrac{h}{2}), \\
+    k_4 &= f(x_n + h k_3, t_n + h),
+\end{align}
+with update
+\begin{equation}
+    x_{n+1}
+    =
+    x_n
+    +
+    \frac{h}{6}(k_1 + 2k_2 + 2k_3 + k_4).
+\end{equation}
+
+This method is fourth-order accurate:
+\[
+\text{global error} = \mathcal{O}(h^4).
+\]
+
+\section{Butcher Tableau}
+
+Runge--Kutta methods can be compactly represented using a Butcher tableau:
+\[
+\begin{array}{c|cccc}
+\gamma_1 & \beta_{11} & \beta_{12} & \cdots & \beta_{1s} \\
+\gamma_2 & \beta_{21} & \beta_{22} & \cdots & \beta_{2s} \\
+\vdots   & \vdots     & \vdots     & \ddots & \vdots     \\
+\gamma_s & \beta_{s1} & \beta_{s2} & \cdots & \beta_{ss} \\
+\hline
+         & \omega_1   & \omega_2   & \cdots & \omega_s
+\end{array}
+\]
+
+\paragraph{Explicit vs implicit.}
+Explicit RK methods have $\beta_{ij} = 0$ for $j \ge i$, i.e., a strictly lower triangular matrix.
+
+\section{Neural ODEs}
+
+Neural ODEs model hidden states via
+\begin{equation}
+    \frac{dx(t)}{dt} = f_\theta(x(t), t),
+\end{equation}
+where $f_\theta$ is a neural network with parameters $\theta$.
+
+\paragraph{Key distinction from deep networks.}
+\begin{itemize}
+    \item Standard deep networks: each layer has its own parameters $\theta_k$.
+    \item Neural ODEs: the same parameters $\theta$ are shared across continuous ``depth'' $t$.
+\end{itemize}
+
+\paragraph{Discrete view.}
+Applying Euler discretization:
+\[
+x_{k+1} = x_k + h f_\theta(x_k),
+\]
+reveals Neural ODEs as infinite-depth residual networks with \emph{shared parameters}.
+
+\paragraph{Why differentiability matters.}
+Training Neural ODEs requires gradients
+\[
+\frac{\partial x(t_1)}{\partial \theta},
+\]
+which are computed by differentiating through the ODE solver (e.g.\ adjoint methods).
+
+\section{Summary}
+
+\begin{itemize}
+    \item Euler: first-order, simple, inaccurate.
+    \item Heun / RK2: second-order, midpoint/trapezoidal intuition.
+    \item RK4: fourth-order, widely used in practice.
+    \item Runge--Kutta methods approximate Taylor expansions without explicit derivatives.
+    \item Neural ODEs interpret depth as continuous time with shared parameters.
+\end{itemize}
+
+\end{document}

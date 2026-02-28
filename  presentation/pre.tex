@@ -1,0 +1,234 @@
+\documentclass[8pt]{beamer}
+
+% ---- core math & colors
+\usepackage{amsmath, amssymb, mathtools}
+\usepackage[dvipsnames]{xcolor}
+
+% ---- fonts (XeLaTeX)
+\usepackage{fontspec}
+\usepackage{xeCJK}
+\setCJKmainfont{Songti SC}
+\setCJKsansfont{Songti SC}
+\setCJKmonofont{Songti SC}
+\usefonttheme[onlymath]{serif}
+
+% ---- hyperlinks
+\hypersetup{pdfpagemode=FullScreen}
+
+% ---- graphics
+\usepackage{tikz}
+\usetikzlibrary{positioning}
+
+% ---- meta
+\author[Lanyue Tang]{Lanyue Tang}
+\title{Stochastic Differential Equations in Machine Learning}
+\subtitle{From Random Motion to Optimization and Generation}
+\institute{\footnotesize Polytechnique Montr\'eal, Canada}
+\date{\small \today}
+
+% ---- margins & footline
+% ---- page margins & custom footline
+\setbeamersize{text margin left=1em, text margin right=1em}
+\setbeamertemplate{footline}{
+  \leavevmode%
+  \hbox{%
+  \begin{beamercolorbox}[wd=.33\paperwidth,ht=2.25ex,dp=1ex,leftskip=1em]{author in head/foot}%
+    \usebeamerfont{author in head/foot}\insertshortauthor
+  \end{beamercolorbox}%
+  \begin{beamercolorbox}[wd=.33\paperwidth,ht=2.25ex,dp=1ex,center]{}%
+    \usebeamerfont{}
+  \end{beamercolorbox}%
+  \begin{beamercolorbox}[wd=.33\paperwidth,ht=2.25ex,dp=1ex,rightskip=1em]{date in head/foot}%
+    \usebeamerfont{date in head/foot}\insertframenumber{} / \inserttotalframenumber
+  \end{beamercolorbox}}%
+  \vskip0pt%
+}
+% ======================================================
+\begin{document}
+
+% ---------------- Title ----------------
+\begin{frame}
+  \titlepage
+\end{frame}
+
+% ---------------- Outline ----------------
+\begin{frame}{Outline}
+\begin{itemize}
+  \item Why stochastic processes in machine learning?
+  \item From random walk to SDE
+  \item Core stochastic motions
+  \item Case study I: SGD
+  \item Case study II: Diffusion models
+  \item Summary
+\end{itemize}
+\end{frame}
+
+% ======================================================
+\section{Motivation}
+
+\begin{frame}{Why randomness matters in machine learning}
+\begin{itemize}
+  \item Stochastic optimization (SGD)
+  \item Data noise and uncertainty
+  \item Generative modeling
+  \item Exploration vs. exploitation
+\end{itemize}
+\vspace{0.5em}
+\textbf{Key message:} Randomness is a core mechanism in ML, not a bug.
+\end{frame}
+
+\begin{frame}{What is a stochastic process?}
+\textbf{Definition}
+\begin{quote}
+A stochastic process is a collection of random variables indexed by time.
+\end{quote}
+\vspace{0.5em}
+\begin{itemize}
+  \item Deterministic trajectory: fixed path
+  \item Stochastic trajectory: random evolution over time
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Discrete vs. continuous stochastic dynamics}
+\begin{columns}
+\column{0.48\textwidth}
+\textbf{Discrete time}
+\[
+  x_{k+1} = x_k + \varepsilon_k
+\]
+
+\column{0.48\textwidth}
+\textbf{Continuous time}
+\[
+  dx_t = \cdots dt + \cdots dW_t
+\]
+\end{columns}
+\vspace{0.5em}
+\textbf{Key message:} SDEs arise as continuous limits of many small random updates.
+\end{frame}
+
+% ======================================================
+\section{Core stochastic motions}
+
+\begin{frame}{Random Walk: the simplest stochastic motion}
+\[
+  x_{k+1} = x_k + \varepsilon_k, \quad \varepsilon_k \sim \mathcal N(0,\sigma^2)
+\]
+\begin{itemize}
+  \item No drift, pure noise
+  \item Variance grows linearly with time
+\end{itemize}
+\textbf{Key message:} Random walk is the starting point of all stochastic dynamics.
+\end{frame}
+
+\begin{frame}{Wiener process: continuous random motion}
+\[
+  dW_t
+\]
+\begin{itemize}
+  \item Continuous-time limit of random walk
+  \item Independent Gaussian increments
+  \item Variance proportional to time
+\end{itemize}
+\textbf{Key message:} Wiener process is the noise source of all SDEs.
+\end{frame}
+
+\begin{frame}{Geometric Brownian Motion}
+\[
+  dX_t = \mu X_t\,dt + \sigma X_t\,dW_t
+\]
+\begin{itemize}
+  \item Multiplicative noise
+  \item State remains positive
+  \item Log-normal behavior
+\end{itemize}
+\textbf{Key message:} Noise can scale with the state itself.
+\end{frame}
+
+\begin{frame}{Ornstein--Uhlenbeck process}
+\[
+  dx_t = -\gamma x_t\,dt + \sigma\,dW_t
+\]
+\begin{itemize}
+  \item Linear drift pulls toward zero
+  \item Additive noise
+  \item Has a stationary distribution
+\end{itemize}
+\[
+  x_t \sim \mathcal N\!\left(0, \frac{\sigma^2}{2\gamma}\right)
+\]
+\textbf{Key message:} OU is the simplest stable stochastic system.
+\end{frame}
+
+% ======================================================
+\section{Case Study I: Optimization}
+
+\begin{frame}{Stochastic Gradient Descent as random dynamics}
+\[
+  w_{k+1} = w_k - \eta \, \nabla f_{i_k}(w_k)
+\]
+\begin{itemize}
+  \item Randomness from data subsampling
+  \item Iterative stochastic update
+\end{itemize}
+\textbf{Key message:} SGD is inherently a stochastic process.
+\end{frame}
+
+\begin{frame}{Local SDE view of SGD}
+\[
+  de_t = -H e_t\,dt + B\,dW_t
+\]
+\begin{itemize}
+  \item Valid near a local minimum
+  \item Linear drift + noise
+  \item Equivalent to an OU process
+\end{itemize}
+\textbf{Key message:} OU helps analyze SGD dynamics, but is not the algorithm.
+\end{frame}
+
+% ======================================================
+\section{Case Study II: Generation}
+
+\begin{frame}{Generative modeling via noise}
+\begin{itemize}
+  \item Data distribution
+  \item Gradual noise injection
+  \item Pure Gaussian noise
+\end{itemize}
+\textbf{Key message:} Generation = learning to reverse a noising process.
+\end{frame}
+
+\begin{frame}{Forward diffusion process}
+\[
+  dx = f(x,t)\,dt + g(t)\,dW_t
+\]
+\begin{itemize}
+  \item Manually designed SDE
+  \item Pushes data toward Gaussian noise
+\end{itemize}
+\textbf{Key message:} Forward diffusion is not learned, but engineered.
+\end{frame}
+
+\begin{frame}{Reverse SDE and score-based learning}
+\[
+  dx = \big[f(x,t) - g^2(t) \nabla_x \log p_t(x)\big]dt + g(t)\,d\bar W_t
+\]
+\begin{itemize}
+  \item Score function learned by neural network
+  \item Reverse dynamics generates samples
+\end{itemize}
+\textbf{Key message:} In diffusion models, SDE \emph{is} the generative model.
+\end{frame}
+
+% ======================================================
+\section{Summary}
+
+\begin{frame}{Takeaways}
+\begin{itemize}
+  \item Stochastic processes unify optimization and generation
+  \item Same OU process, different roles
+  \item SDEs are a modeling language in ML
+\end{itemize}
+\end{frame}
+
+\end{document}

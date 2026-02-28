@@ -1,0 +1,15 @@
+\contentsline {section}{\numberline {1}A unifying template: discrete increments $\to $ ODE/SDE}{1}{section.1}%
+\contentsline {paragraph}{ODE limit (deterministic).}{1}{section*.2}%
+\contentsline {paragraph}{SDE limit (stochastic).}{1}{section*.3}%
+\contentsline {paragraph}{Why the $\sqrt {\Delta t}$ matters.}{1}{section*.4}%
+\contentsline {section}{\numberline {2}Gradient descent and gradient flow (ODE)}{2}{section.2}%
+\contentsline {paragraph}{Steepest descent.}{2}{section*.5}%
+\contentsline {paragraph}{Newton method (contrast).}{2}{section*.6}%
+\contentsline {section}{\numberline {3}SGD, CLT, and why ``$\approx $ Gaussian'' means a distribution}{2}{section.3}%
+\contentsline {paragraph}{Role of the CLT.}{2}{section*.7}%
+\contentsline {paragraph}{Important subtlety (your mismatch point).}{3}{section*.8}%
+\contentsline {paragraph}{Meaning of $\,\mathrm {d}W_t$.}{3}{section*.9}%
+\contentsline {section}{\numberline {4}Residual networks as (Neural) ODEs}{3}{section.4}%
+\contentsline {section}{\numberline {5}Diffusion models as SDEs (forward noising)}{3}{section.5}%
+\contentsline {paragraph}{Reverse process (high-level).}{4}{section*.10}%
+\contentsline {section}{\numberline {6}Summary and sanity checks}{4}{section.6}%
